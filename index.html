@@ -1,0 +1,91 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Raid Pokes</title>
+<meta name="claude:search" content="Calculadora de raid para um jogo de Pokémon no WhatsApp. A pessoa cadastra seus pokes e o chefe da raid e vê um ranking por dano estimado.">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#1b2233;--mut:#5d6680;--line:#ccd3e0;--ac:#c32f45;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171c2b;--card:#222a3f;--ink:#edf0f8;--mut:#a3adc7;--line:#3a4462;--ac:#ff6b7d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#171c2b;--card:#222a3f;--ink:#edf0f8;--mut:#a3adc7;--line:#3a4462;--ac:#ff6b7d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}h1{margin:0 0 12px;font-size:1.6rem}h2{font-size:1.05rem;margin:20px 0 8px}
+nav{display:flex;gap:8px}button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
+button{cursor:pointer;font-weight:600}button[aria-pressed=true],.go{background:var(--ac);border-color:var(--ac);color:var(--card)}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}label{font-size:.8rem;color:var(--mut)}
+li{list-style:none;background:var(--card);border-radius:10px;padding:12px;margin:8px 0}ol,ul{padding:0}
+.r{display:flex;justify-content:space-between;gap:8px;font-weight:700}small{color:var(--mut)}
+.bar{height:6px;background:var(--ac);border-radius:3px;margin:6px 0}.x{width:auto;padding:2px 10px;margin:6px 6px 0 0;font-size:.85rem}
+</style></head><body><main>
+<h1>Raid Pokes</h1>
+<nav><button id="tr" aria-pressed="true">Raid</button><button id="tp" aria-pressed="false">Meus pokes</button><button id="ts" aria-pressed="false">Simulação</button></nav>
+<section id="sim" hidden><h2>Poke</h2><select id="sp" aria-label="Seu poke"></select><h2>Chefe</h2><select id="sb" aria-label="Chefe"></select><h2>Bônus da carta</h2><select id="cv" aria-label="Bônus da carta"></select><label style="display:block;margin-top:12px"><input type="checkbox" id="pk" style="width:auto"> Com Pokérus (+20%)</label><div id="out"></div></section>
+<section id="raid"><h2>Chefe da raid</h2><select id="bsel" aria-label="Chefe salvo"></select><ol id="rank"></ol>
+<small>Estimativa baseada em 6 ataques reais contra o mesmo chefe. Sorte e críticos mudam o resultado.</small></section>
+<section id="pokes" hidden><ul id="list"></ul><div class="g" style="grid-template-columns:1fr 1fr"><button id="exp">Exportar dados</button><button id="imp">Importar dados</button></div><input id="file" type="file" accept=".json,application/json" hidden><p id="io" role="status"></p></section>
+<div id="cad"><h2 id="ft"></h2>
+<textarea id="paste" rows="3" placeholder="Opcional: cole a mensagem do bot para preencher os status" aria-label="Mensagem do bot"></textarea>
+<div class="g" style="grid-template-columns:1fr"><input id="name" placeholder="Nome do poke" aria-label="Nome"></div>
+<div class="g"><select id="t1" aria-label="Tipo 1"></select><select id="t2" aria-label="Tipo 2"></select><select id="form" aria-label="Forma"><option>Normal</option><option>Mega</option><option>Gmax</option></select></div>
+<div class="g" id="stats"></div><button class="go" id="save">Salvar poke</button><p id="msg" role="status"></p></div>
+</main><script>
+const T="Normal,Fogo,Água,Elétrico,Planta,Gelo,Lutador,Venenoso,Terrestre,Voador,Psíquico,Inseto,Pedra,Fantasma,Dragão,Sombrio,Aço,Fada".split(",");
+// por tipo atacante: forte, fraco, nulo (índices de T)
+const C=[["","12 16","13"],["4 5 11 16","1 2 12 14",""],["1 8 12","2 4 14",""],["2 9","3 4 14","8"],["2 8 12","1 4 7 9 11 14 16",""],["4 8 9 14","1 2 5 16",""],["0 5 12 15 16","7 9 10 11 17","13"],["4 17","7 8 12 13","16"],["1 3 7 12 16","4 11","9"],["4 6 11","3 12 16",""],["6 7","10 16","15"],["4 10 15","1 6 7 9 13 16 17",""],["1 5 9 11","6 8 16",""],["10 13","15","0"],["14","16","17"],["10 13","6 15 17",""],["5 12 17","1 2 3 16",""],["6 14 15","1 7 16",""]].map(r=>r.map(s=>s?s.split(" ").map(Number):[]));
+const S=["HP","ATK","DEF","SPATK","SPDEF","SPEED"];
+const P=(name,t,form,s)=>({name,t,form,s});
+let D={pokes:[P("Ferrothorn G-Max",[4,16],"Gmax",[87,159,147,65,127,4]),P("Breloom G-Max",[4,6],"Gmax",[64,146,109,48,102,91]),P("Mega Sceptile",[4,14],"Mega",[70,110,75,145,85,145])],bosses:[P("Kabutops Mega Z",[12,2],"Mega",[29,154,139,59,103,111])],b:0},edit=null,tab="raid";
+try{const v=JSON.parse(localStorage.getItem("raid"));if(v&&v.pokes)D=v}catch(e){}
+if(D.v!==2){for(const q of [P("Mega Gogoat",[4],"Mega",[130,144,72,91,111,83]),P("Serperior G-Max",[4],"Gmax",[66,72,113,140,104,133]),{...P("Mega Lilligant Hisuian",[4,6],"Mega",[31,157,105,61,95,131]),card:true}])if(!D.pokes.some(p=>p.s+""==q.s+""))D.pokes.push(q);D.v=2}
+const $=id=>document.getElementById(id),keep=()=>{try{localStorage.setItem("raid",JSON.stringify(D))}catch(e){$("msg").textContent="Não deu para salvar neste navegador."}};
+const eff=(a,d)=>d.reduce((m,x)=>m*(C[a][2].includes(x)?0:C[a][0].includes(x)?2:C[a][1].includes(x)?.5:1),1);
+const surv=h=>h>=22?.98:h>=18?.97:.96;
+function calc(p,b){
+ const [hp,atk,def,spa,spd,spe]=p.s,e=Math.max(...p.t.map(t=>eff(t,b.t)));
+ const B=a=>31.159*Math.pow(a+.5386*spe,.8498),mode=(a,d)=>B(a)*Math.pow(a/d,.485),fis=mode(atk,b.s[2])>=mode(spa,b.s[4]),a=fis?atk:spa,d=fis?b.s[2]:b.s[4];
+ const bf=b.s[1]>=b.s[3],ba=bf?b.s[1]:b.s[3],md=bf?def:spd,m=Math.max(...b.t.map(t=>eff(t,p.t)));
+ const hits=Math.max(1,Math.min(70,Math.round(.1793*Math.pow(hp+4.74,.4604)*Math.pow(md*154/ba,.5782)/Math.pow(Math.max(m,.25),.3832))));
+ const dmg=mode(a,d)*Math.pow(e,1.6)*(1+(p.cv??0)/100)*(p.pk?1.2:1)*(p.form=="Normal"?1:1.18)*(m<1?1.06:1)*surv(hits)*Math.pow(hits,.64);
+ return{dmg,hits,e,m,fis,base:B(a),st:Math.pow(a/d,.485)}}
+let si=0,sc=null,pk=false;
+function sim(){
+ const p=D.pokes[si]||D.pokes[si=0],b=D.bosses[D.b];
+ $("sp").innerHTML=D.pokes.map((x,i)=>`<option value="${i}"${i==si?" selected":""}>${esc(x.name)}</option>`).join("");
+ $("sb").innerHTML=$("bsel").innerHTML;
+ if(!p||!b){$("out").innerHTML="<p>Cadastre um chefe e pelo menos um poke.</p>";return}
+ const cv=sc??0;$("pk").checked=pk;$("cv").innerHTML=Array.from({length:21},(_,i)=>`<option value="${i}"${i==cv?" selected":""}>${i?"+"+i+"%":"Sem carta"}</option>`).join("");
+ const r=calc({...p,cv,pk},b),n=v=>Math.round(v).toLocaleString("pt-BR"),x=v=>"×"+v.toLocaleString("pt-BR",{maximumFractionDigits:2}),g=Math.pow(r.hits,.64);
+ const L=[["Base",n(r.base)],["Tipo (×"+r.e+")",x(Math.pow(r.e,1.6))],["Status",x(r.st)],["Mega ou Gmax",x(p.form=="Normal"?1:1.18)],["Carta",x(1+cv/100)],["Pokérus",x(pk?1.2:1)],["Golpe do chefe",x(r.m<1?1.06:1)],["Sobrevivência",x(surv(r.hits))],["Dano por golpe",n(r.dmg/g)],["Golpes ("+r.hits+" de 70)",x(g)]];
+ $("out").innerHTML=`<ul><li><small>Dano total estimado, ${r.fis?"físico":"especial"}</small><div style="font-size:2.2rem;font-weight:800">${n(r.dmg)}</div><small>Margem de referência: ${n(r.dmg*.95)} a ${n(r.dmg*1.05)}</small></li><li>${L.map(l=>`<div class="r"><small>${l[0]}</small><span>${l[1]}</span></div>`).join("")}</li></ul>`}
+const esc=s=>s.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const btns=(k,i)=>`<button class="x" data-a="edit" data-k="${k}" data-i="${i}">Editar</button><button class="x" data-a="del" data-k="${k}" data-i="${i}">Apagar</button>`;
+function draw(){
+ const boss=tab=="raid";$("raid").hidden=!boss;$("pokes").hidden=tab!="pokes";$("sim").hidden=tab!="sim";$("cad").hidden=tab=="sim";$("tr").ariaPressed=boss;$("tp").ariaPressed=tab=="pokes";$("ts").ariaPressed=tab=="sim";
+ $("ft").textContent=(edit!=null?"Editar ":"Cadastrar ")+(boss?"chefe":"poke");$("save").textContent=boss?"Salvar chefe":"Salvar poke";
+ $("bsel").innerHTML=D.bosses.map((b,i)=>`<option value="${i}"${i==D.b?" selected":""}>${esc(b.name)}</option>`).join("");
+ const b=D.bosses[D.b];
+ const R=b?D.pokes.map(p=>({p,...calc(p,b)})).sort((x,y)=>y.dmg-x.dmg):[];
+ $("rank").innerHTML=(R.map((r,i)=>`<li><div class="r"><span>${i+1}. ${esc(r.p.name)}</span><span>${Math.round(r.dmg/1000)} mil</span></div><div class="bar" style="width:${R[0].dmg?r.dmg/R[0].dmg*100:0}%"></div><small>${r.fis?"Físico":"Especial"}, vantagem ×${r.e}, recebe ×${r.m}, cerca de ${r.hits} golpes</small></li>`).join("")||"<li>Cadastre um chefe e pelo menos um poke.</li>")+(b?`<div>${btns("bosses",D.b)}</div>`:"");
+ $("list").innerHTML=D.pokes.map((p,i)=>`<li><b>${esc(p.name)}</b><br><small>${p.t.map(t=>T[t]).join(" e ")}, total ${p.s.reduce((a,c)=>a+c)}</small><br>${btns("pokes",i)}</li>`).join("");sim()}
+$("sp").onchange=e=>{si=+e.target.value;sc=null;pk=false;sim()};
+$("pk").onchange=e=>{pk=e.target.checked;sim()};
+$("cv").onchange=e=>{sc=+e.target.value;sim()};
+$("sb").onchange=e=>{D.b=+e.target.value;keep();draw()};
+function fill(p){$("name").value=p?p.name:"";$("t1").value=p?p.t[0]:0;$("t2").value=p&&p.t[1]!=null?p.t[1]:"";$("form").value=p?p.form:"Normal";S.forEach((n,i)=>$(n).value=p?p.s[i]:"");$("paste").value=""}
+const opts=T.map((n,i)=>`<option value="${i}">${n}</option>`).join("");$("t1").innerHTML=opts;$("t2").innerHTML='<option value="">Sem tipo 2</option>'+opts;
+$("stats").innerHTML=S.map(n=>`<label>${n}<input id="${n}" type="number" min="1" inputmode="numeric"></label>`).join("");
+$("paste").oninput=e=>{const x=e.target.value.replace(/[*_]/g,"");S.forEach(n=>{const m=x.match(new RegExp("\\b"+n+":\\s*(\\d+)","i"));if(m)$(n).value=m[1]});const n=x.match(/\[\w+\]\s*([^\n]+)/);if(n&&!$("name").value)$("name").value=n[1].trim()};
+for(const[id,v]of[["tr","raid"],["tp","pokes"],["ts","sim"]])$(id).onclick=()=>{tab=v;edit=null;fill();$("msg").textContent="";draw()};
+$("bsel").onchange=e=>{D.b=+e.target.value;edit=null;fill();keep();draw()};
+$("save").onclick=()=>{const s=S.map(n=>+$(n).value),name=$("name").value.trim();if(!name||s.some(v=>!(v>0))){$("msg").textContent="Preencha o nome e os 6 status.";return}
+ const p=P(name,[+$("t1").value],$("form").value,s);if($("t2").value!==""&&+$("t2").value!=p.t[0])p.t.push(+$("t2").value);
+ if(p.form!="Normal"||/ (Mega|Gmax)$/.test(p.name)){p.name=p.name.replace(/ (Mega|Gmax)$/,"");const tem=p.form=="Mega"?/\bmega\b/i:/\b(gmax|g-max|gigantamax)\b/i;if(p.form!="Normal"&&!tem.test(p.name))p.name+=" "+p.form}const L=tab=="raid"?D.bosses:D.pokes,i=edit??L.length;L[i]=p;if(tab=="raid")D.b=i;edit=null;fill();$("msg").textContent=p.name+" salvo.";keep();draw()};
+document.onclick=e=>{const d=e.target.dataset;if(!d.a)return;const L=D[d.k],i=+d.i;
+ if(d.a=="edit"){edit=i;fill(L[i]);draw();$("ft").scrollIntoView();return}
+ if(e.target.textContent=="Apagar"){e.target.textContent="Toque de novo para apagar";return}
+ L.splice(i,1);if(d.k=="bosses")D.b=0;edit=null;fill();keep();draw()};
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download="raid-pokes-dados.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$("imp").onclick=e=>{const t=e.target;if(t.textContent=="Importar dados"){t.textContent="Substitui os atuais. Toque de novo";return}t.textContent="Importar dados";$("file").click()};
+const okList=L=>Array.isArray(L)&&L.every(p=>p&&typeof p.name=="string"&&Array.isArray(p.t)&&p.t.length&&p.t.every(t=>T[t])&&["Normal","Mega","Gmax"].includes(p.form)&&Array.isArray(p.s)&&p.s.length==6&&p.s.every(n=>n>0));
+$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;let v;
+ try{v=JSON.parse(await f.text());if(!okList(v.pokes)||!okList(v.bosses))throw 0}catch(x){$("io").textContent="Esse arquivo não é um backup válido.";return}
+ D={pokes:v.pokes,bosses:v.bosses,b:v.bosses[v.b]?v.b:0,v:2};si=0;sc=null;pk=false;edit=null;fill();$("io").textContent="Dados importados.";keep();draw()};
+draw();
+</script></body></html>
