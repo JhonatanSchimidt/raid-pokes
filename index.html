@@ -24,7 +24,7 @@ li{list-style:none;background:var(--card);border-radius:10px;padding:12px;margin
 <textarea id="paste" rows="3" placeholder="Opcional: cole a mensagem do bot para preencher os status" aria-label="Mensagem do bot"></textarea>
 <div class="g" style="grid-template-columns:1fr"><input id="name" placeholder="Nome do poke" aria-label="Nome"></div>
 <div class="g"><select id="t1" aria-label="Tipo 1"></select><select id="t2" aria-label="Tipo 2"></select><select id="form" aria-label="Forma"><option>Normal</option><option>Mega</option><option>Gmax</option></select></div>
-<div class="g" id="stats"></div><button class="go" id="save">Salvar poke</button><p id="msg" role="status"></p></div>
+<div class="g" id="stats"></div><label style="display:block;margin-bottom:8px">Base do jogo (opcional, só para seus pokes)<input id="bs" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Ex.: 2383"></label><button class="go" id="save">Salvar poke</button><p id="msg" role="status"></p></div>
 </main><script>
 const T="Normal,Fogo,Água,Elétrico,Planta,Gelo,Lutador,Venenoso,Terrestre,Voador,Psíquico,Inseto,Pedra,Fantasma,Dragão,Sombrio,Aço,Fada".split(",");
 // por tipo atacante: forte, fraco, nulo (índices de T)
@@ -41,9 +41,9 @@ function calc(p,b){
  const [hp,atk,def,spa,spd,spe]=p.s,e=Math.max(...p.t.map(t=>eff(t,b.t)));
  const B=a=>31.159*Math.pow(a+.5386*spe,.8498),mode=(a,d)=>B(a)*Math.pow(a/d,.485),fis=mode(atk,b.s[2])>=mode(spa,b.s[4]),a=fis?atk:spa,d=fis?b.s[2]:b.s[4];
  const bf=b.s[1]>=b.s[3],ba=bf?b.s[1]:b.s[3],md=bf?def:spd,m=Math.max(...b.t.map(t=>eff(t,p.t)));
- const hits=Math.max(1,Math.min(70,Math.round(.1793*Math.pow(hp+4.74,.4604)*Math.pow(md*154/ba,.5782)/Math.pow(Math.max(m,.25),.3832))));
- const dmg=mode(a,d)*Math.pow(e,1.6)*(1+(p.cv??0)/100)*(p.pk?1.2:1)*(p.form=="Normal"?1:1.18)*(m<1?1.06:1)*surv(hits)*Math.pow(hits,.64);
- return{dmg,hits,e,m,fis,base:B(a),st:Math.pow(a/d,.485)}}
+ const hits=Math.max(1,Math.min(70,Math.round(.1793*Math.pow(hp+4.74,.4604)*Math.pow(md,.5782)*Math.pow(154/ba,.168)/Math.pow(Math.max(m,.25),.3832))));
+ const dmg=(p.bs||B(a))*Math.pow(a/d,.47)*Math.pow(e,1.6)*(1+(p.cv??0)/100)*(p.pk?1.2:1)*(p.form=="Normal"?1:1.18)*(m<1?1.06:1)*surv(hits)*Math.pow(hits,.64);
+ return{dmg,hits,e,m,fis,base:p.bs||B(a),st:Math.pow(a/d,.47)}}
 let si=0,sc=null,pk=false;
 function sim(){
  const p=D.pokes[si]||D.pokes[si=0],b=D.bosses[D.b];
@@ -68,7 +68,7 @@ $("sp").onchange=e=>{si=+e.target.value;sc=null;pk=false;sim()};
 $("pk").onchange=e=>{pk=e.target.checked;sim()};
 $("cv").onchange=e=>{sc=+e.target.value;sim()};
 $("sb").onchange=e=>{D.b=+e.target.value;keep();draw()};
-function fill(p){$("name").value=p?p.name:"";$("t1").value=p?p.t[0]:0;$("t2").value=p&&p.t[1]!=null?p.t[1]:"";$("form").value=p?p.form:"Normal";S.forEach((n,i)=>$(n).value=p?p.s[i]:"");$("paste").value=""}
+function fill(p){$("name").value=p?p.name:"";$("t1").value=p?p.t[0]:0;$("t2").value=p&&p.t[1]!=null?p.t[1]:"";$("form").value=p?p.form:"Normal";S.forEach((n,i)=>$(n).value=p?p.s[i]:"");$("paste").value="";$("bs").value=p&&p.bs||""}
 const opts=T.map((n,i)=>`<option value="${i}">${n}</option>`).join("");$("t1").innerHTML=opts;$("t2").innerHTML='<option value="">Sem tipo 2</option>'+opts;
 $("stats").innerHTML=S.map(n=>`<label>${n}<input id="${n}" type="number" min="1" inputmode="numeric"></label>`).join("");
 $("paste").oninput=e=>{const x=e.target.value.replace(/[*_]/g,"");S.forEach(n=>{const m=x.match(new RegExp("\\b"+n+":\\s*(\\d+)","i"));if(m)$(n).value=m[1]});const n=x.match(/\[\w+\]\s*([^\n]+)/);if(n&&!$("name").value)$("name").value=n[1].trim()};
@@ -76,7 +76,7 @@ for(const[id,v]of[["tr","raid"],["tp","pokes"],["ts","sim"]])$(id).onclick=()=>{
 $("bsel").onchange=e=>{D.b=+e.target.value;edit=null;fill();keep();draw()};
 $("save").onclick=()=>{const s=S.map(n=>+$(n).value),name=$("name").value.trim();if(!name||s.some(v=>!(v>0))){$("msg").textContent="Preencha o nome e os 6 status.";return}
  const p=P(name,[+$("t1").value],$("form").value,s);if($("t2").value!==""&&+$("t2").value!=p.t[0])p.t.push(+$("t2").value);
- if(p.form!="Normal"||/ (Mega|Gmax)$/.test(p.name)){p.name=p.name.replace(/ (Mega|Gmax)$/,"");const tem=p.form=="Mega"?/\bmega\b/i:/\b(gmax|g-max|gigantamax)\b/i;if(p.form!="Normal"&&!tem.test(p.name))p.name+=" "+p.form}const L=tab=="raid"?D.bosses:D.pokes,i=edit??L.length;L[i]=p;if(tab=="raid")D.b=i;edit=null;fill();$("msg").textContent=p.name+" salvo.";keep();draw()};
+ if(p.form!="Normal"||/ (Mega|Gmax)$/.test(p.name)){p.name=p.name.replace(/ (Mega|Gmax)$/,"");const tem=p.form=="Mega"?/\bmega\b/i:/\b(gmax|g-max|gigantamax)\b/i;if(p.form!="Normal"&&!tem.test(p.name))p.name+=" "+p.form}if(+$("bs").value>0)p.bs=+$("bs").value;const L=tab=="raid"?D.bosses:D.pokes,i=edit??L.length;L[i]=p;if(tab=="raid")D.b=i;edit=null;fill();$("msg").textContent=p.name+" salvo.";keep();draw()};
 document.onclick=e=>{const d=e.target.dataset;if(!d.a)return;const L=D[d.k],i=+d.i;
  if(d.a=="edit"){edit=i;fill(L[i]);draw();$("ft").scrollIntoView();return}
  if(e.target.textContent=="Apagar"){e.target.textContent="Toque de novo para apagar";return}
